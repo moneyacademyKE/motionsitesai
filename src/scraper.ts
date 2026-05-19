@@ -65,6 +65,11 @@ export class AssetDownloader {
       fs.mkdirSync(dir, { recursive: true });
     }
 
+    if (fs.existsSync(destPath) && fs.statSync(destPath).size > 0) {
+      // Reuse local file
+      return;
+    }
+
     const response = await axios({
       method: 'GET',
       url: url,

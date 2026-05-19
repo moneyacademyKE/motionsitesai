@@ -5,7 +5,7 @@
 ## Design Previews
 
 ### Static Poster
-![USD Halo Poster](../assets/usd_halo_preview.gif)
+![USD Halo Poster]()
 
 ### Animated Motion Preview
 ![USD Halo Preview](../assets/usd_halo_preview.gif)
