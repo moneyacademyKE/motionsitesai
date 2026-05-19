@@ -10,6 +10,9 @@ app.get('/api/catalog', async (c) => {
   try {
     const catalogPath = join(process.cwd(), 'public', 'catalog.json');
     const data = await readFile(catalogPath, 'utf-8');
+    c.header('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    c.header('Pragma', 'no-cache');
+    c.header('Expires', '0');
     return c.json(JSON.parse(data));
   } catch (err) {
     console.error("Error reading catalog file:", err);

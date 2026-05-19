@@ -19,13 +19,13 @@ export default function App() {
   // Fetch prompts catalog on load
   onMount(async () => {
     try {
-      const res = await fetch('/api/catalog');
+      const res = await fetch(`/api/catalog?t=${Date.now()}`);
       if (res.ok) {
         const data = await res.json();
         setPrompts(data);
       } else {
         // Fallback to static catalog.json
-        const staticRes = await fetch('/catalog.json');
+        const staticRes = await fetch(`/catalog.json?t=${Date.now()}`);
         const staticData = await staticRes.json();
         setPrompts(staticData);
       }

@@ -58,4 +58,13 @@ This document aggregates key lessons learned during the design, development, and
 *   **The Decomplecting Solution:** Pre-validate item existence in the local prompts workspace using filesystem checks (`fs.existsSync(absoluteMdPath)`) before initiating Playwright click handlers or network downloads.
 *   **Result:** Reduced incremental scraping times from 4+ minutes to less than 10 seconds. The scraper instantly identifies new additions and skips already-downloaded assets, allowing one-click pipeline updates.
 
+---
+
+## 7. Bypassing Cache for Serverless Edge Sync
+*   **The Problem:** In edge-deployed applications, static assets and API payloads are heavily cached by browsers and Cloudflare CDN layers. When database catalogs are updated (e.g. replacing truncated prompts with full versions), returning visitors still fetch stale, cached data from local browser cache.
+*   **The Decomplecting Solution:** We implemented a dual-action invalidation pattern:
+    1.  **Client-Side:** Appended `?t=${Date.now()}` query parameter to the `fetch` URLs of both `/api/catalog` and `/catalog.json` in the SolidJS frontend to guarantee the browser requests a fresh resource from the network.
+    2.  **Server-Side:** Injected explicit HTTP `Cache-Control` header directives (`no-store, no-cache, must-revalidate, proxy-revalidate`) in Hono routes to prevent intermediate proxies from caching responses.
+*   **Result:** 100% guarantee that clients render the latest, untruncated prompts immediately after a deployment.
+
 

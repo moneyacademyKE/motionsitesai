@@ -95,4 +95,29 @@ Ensure that scraping and static compilation cycles are idempotent. Provide comma
 
 This reduces bandwidth usage, minimizes rate-limiting risks, and speeds up the release frequency for new content.
 
+---
+
+## Pattern 6: Absolute Edge Cache Invalidation
+When deploying statically compiled databases that change synchronously with scraper runs, prevent browser caching at all layers. Use a combination of client-side cache busting (timestamp parameters) and server-side cache-control headers.
+
+### Client-Side Implementation (SolidJS / React)
+```typescript
+const fetchFreshCatalog = async () => {
+  const timestamp = Date.now();
+  const res = await fetch(`/api/catalog?t=${timestamp}`);
+  return res.json();
+};
+```
+
+### Server-Side Implementation (Hono / Edge Worker)
+```typescript
+app.get('/api/catalog', (c) => {
+  c.header('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  c.header('Pragma', 'no-cache');
+  c.header('Expires', '0');
+  return c.json(catalogData);
+});
+```
+This forces all Intermediate CDNs, Edge Workers, and browser disk caches to revalidate or download fresh payloads on every application refresh.
+
 
