@@ -57,3 +57,22 @@ describe('Data Sanitizer', () => {
 });
 ```
 Only use integration tests for active Playwright navigation.
+
+---
+
+## Pattern 4: Static CDN Offloading & Edge RAM Bundling
+When deploying database-backed applications on serverless edge runtimes, avoid read operations from KV or virtual filesystems if the dataset changes infrequently. Instead, compile the database directly into the edge worker bundle via ESM imports.
+
+### Directory Configuration
+```
+motionsitesai/
+├── dist/                # Static assets offloaded to edge CDN (SolidJS build + media files)
+├── public/
+│   └── catalog.json     # Compiled catalog database
+└── src/
+    ├── server.ts        # Runtime dev entry (Bun filesystem static serving)
+    └── worker.ts        # Production Worker (bundles catalog.json in-memory)
+```
+
+This ensures zero filesystem/KV storage read costs at edge nodes and delivers instantaneous sub-millisecond JSON query response times.
+

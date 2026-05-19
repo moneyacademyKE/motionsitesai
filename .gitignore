@@ -1,0 +1,6 @@
+node_modules/
+dist/
+public/catalog.json
+.cache/
+.DS_Store
+*.log

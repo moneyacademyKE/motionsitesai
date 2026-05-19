@@ -41,3 +41,13 @@ This document aggregates key lessons learned during the design, development, and
 *   **The Problem:** Passing TypeScript/ES6 functions or arrow callbacks to Playwright's `page.evaluate()` can lead to transpilation bugs (e.g. `ReferenceError: __name is not defined`) when Esbuild injects metadata wrappers or scopes variables that do not exist inside the browser sandbox.
 *   **The Decomplecting Solution:** Pass raw JavaScript strings as IIFEs to `page.evaluate(literalString)`.
 *   **Result:** The bundler skips transpilation of string literals entirely, ensuring the browser receives clean, vanilla JavaScript that runs flawlessly.
+
+---
+
+## 5. Decomplecting Runtime Environments (Local Bun vs. Cloudflare Edge)
+*   **The Problem:** Running local development servers on Bun with filesystem-dependent static file middleware (`hono/bun` adapter using `fs/promises`) fails on serverless edge environments like Cloudflare Workers due to missing Node/Bun APIs and the lack of a local filesystem at runtime (throwing `ReferenceError: Bun is not defined`).
+*   **The Decomplecting Solution:** Split the runtime entry points:
+    1.  **Local Dev Server (`src/server.ts`):** Imports `hono/bun`'s `serveStatic` and dynamically reads files from disk.
+    2.  **Production Edge Worker (`src/worker.ts`):** Bundles static JSON databases directly using ESM compile-time imports (`import catalogData from '../public/catalog.json' assert { type: 'json' }`).
+*   **Result:** Instantaneous RAM lookup (<1ms response time) without any filesystem I/O at runtime. The edge worker remains lightweight, and Wrangler maps static file assets (SolidJS build directory) natively to CDN nodes, completely bypassing worker execution code.
+
