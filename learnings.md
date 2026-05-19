@@ -76,4 +76,9 @@ This document aggregates key lessons learned during the design, development, and
     2.  **Spying on global APIs:** We stubbed/mocked `process.exit` and `process.cwd` dynamically in tests to simulate failures in our runners. This allowed us to verify catch blocks and system exits without terminating the test runner process.
 *   **Result:** Instantly reached 100% statement and function coverage with zero test runner disruption.
 
+---
 
+## 9. Wrangler v4 Workers Static Assets Upgrade
+*   **The Problem:** Statically compiled database catalog showcases hosted on serverless runtimes often use deprecated Workers Sites or Page wrappers, complecting CLI dependencies and adding build steps.
+*   **The Decomplecting Solution:** Upgraded the project to Wrangler `4.92.0` (Wrangler v4) and configured declarative assets mapping via `"assets": { "directory": "./dist" }` inside `wrangler.json`.
+*   **Result:** Reduced compilation overhead and eliminated legacy configuration dependencies, with full E2E test verification confirming zero API regressions.

@@ -157,4 +157,16 @@ afterAll(async () => {
 ```
 This ensures tests are self-contained, reproducible, and ready for CI/CD environments out of the box.
 
+---
 
+## Pattern 8: The Unified Asset Boundary (Wrangler v4 Workers Static Assets)
+**Problem**: Traditional edge/serverless frameworks separate static file hosting (e.g. Pages or Workers Sites) from dynamic edge compute (Workers functions). This separation complects deployment targets, introduces configuration drift, and slows down builds with complex asset synchronization rules.
+
+**Solution**:
+1. **Unified Configuration**: Adopt a single `wrangler.toml` or `wrangler.json` setup mapping both compute (`main` entry point) and assets (`assets = { directory = "dist" }`) into one unified deployment.
+2. **Deterministic Route Mapping**: Let Wrangler automatically resolve static file routing (serving them directly from Cloudflare's edge CDN) and only route unhandled API or SSR endpoints to the Worker's `fetch` handler.
+3. **Decoupled Asset Uploads**: Eliminate legacy wrapper commands (`--legacy-assets`). Upgrading to Wrangler v4 makes the build pipeline idempotent, only uploading changed file hashes directly.
+
+**Benefits**:
+- **Performance**: Static pages and assets are distributed natively across Cloudflare's edge CDN, while dynamic routes benefit from smart compute placement near databases (D1).
+- **Simplicity**: Eliminates middle-tier wrapper routing configurations and routing tables; compute and static content are handled inside a single unit.
