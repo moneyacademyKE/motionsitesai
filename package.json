@@ -14,6 +14,7 @@
     "start": "bun run src/server.ts",
     "dev": "bun run build:catalog && vite",
     "deploy": "env -u CLOUDFLARE_API_TOKEN CLOUDFLARE_EMAIL=\"moneyacad@gmail.com\" CLOUDFLARE_API_KEY=\"36d8c57d22827d8bb2678de3307fad3c02c33\" bunx wrangler deploy",
+    "diff-live": "bun run src/diff_live_prompts.ts",
     "update": "bun run scrape && bun run build && bun run deploy"
   },
   "dependencies": {
