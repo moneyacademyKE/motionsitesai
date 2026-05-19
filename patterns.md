@@ -1,0 +1,59 @@
+# Scraper Design Patterns
+
+This document defines reusable software patterns for building resilient, high-fidelity browser automation and data extraction tools.
+
+---
+
+## Pattern 1: The Decomplected Scraper Architecture
+Always segregate scraping logic into three distinct, single-responsibility modules:
+
+```mermaid
+graph TD
+    A[Scraper Engine / Playwright] -->|Navigates & Triggers| B(React Fiber / DOM Parser)
+    A -->|Intercepts Network| C(Network API Interceptor)
+    B -->|Extracts metadata| D[ScraperDataExtractor]
+    C -->|Extracts prompts| D
+    D -->|Pristine Data| E[AssetDownloader]
+    D -->|Pristine Data| F[MarkdownFormatter]
+    E -->|Saves Media| G[(Local Filesystem)]
+    F -->|Saves Docs| G
+```
+
+1.  **DOM / React Fiber Parser (`ScraperDataExtractor`):** Responsible solely for extracting pristine structured metadata (titles, categories, media URLs, ids) from the page state, avoiding class-selector fragility.
+2.  **Asset Downloader (`AssetDownloader`):** Responsible solely for executing HTTP requests to download files (images/videos) and writing them cleanly to the filesystem under normalized names.
+3.  **Document Formatter (`MarkdownFormatter`):** Responsible solely for formatting structured data into standard visual representations (like Markdown).
+
+---
+
+## Pattern 2: Headless-Safe Clipboard Simulation
+When automated browser scripts require clipboard extraction, do not request system-level clipboard permissions. Instead, override the browser's clipboard API inside the browser context to capture copied values globally.
+
+### Code Template
+```typescript
+// Inject during page loading
+await page.evaluate(() => {
+  window.__clipboardStore = new Map();
+  
+  navigator.clipboard.writeText = async (text) => {
+    // Save locally to window for extraction
+    window.__lastCopied = text;
+    return Promise.resolve();
+  };
+});
+```
+
+---
+
+## Pattern 3: TDD Browser Verification Contracts
+When testing scrapers, isolate the formatting, sanitization, and filesystem elements from the active browser connection. This allows 90% of the codebase to be tested without running browser instances, keeping test execution ultra-fast and stable.
+
+### Code Template
+```typescript
+describe('Data Sanitizer', () => {
+  it('should format title safely', () => {
+    const title = "  Sample Title!  ";
+    expect(sanitize(title)).toBe("sample_title");
+  });
+});
+```
+Only use integration tests for active Playwright navigation.

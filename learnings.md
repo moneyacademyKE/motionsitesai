@@ -1,0 +1,43 @@
+# Scraping & Automation Learnings
+
+This document aggregates key lessons learned during the design, development, and execution of the `motionsites.ai` scraper. These learnings help us build more resilient, decomplected, and robust browser automation tools in the future.
+
+---
+
+## 1. Decomplecting the Clipboard (The Mocking Pattern)
+*   **The Problem:** Scraping prompt copy actions originally depended on OS-level clipboard access (`navigator.clipboard.readText()`). Headless Chromium contexts in virtual or background terminal environments throw security exceptions or return empty strings when trying to read the clipboard without active user focus.
+*   **The Decomplecting Solution:** We bypassed the operating system clipboard entirely by **mocking** `navigator.clipboard.writeText` in the browser's execution sandbox.
+*   **Code Pattern:**
+    ```javascript
+    await page.evaluate(() => {
+      window.__lastCopiedPrompt = '';
+      navigator.clipboard.writeText = async (text) => {
+        window.__lastCopiedPrompt = text;
+        return Promise.resolve();
+      };
+    });
+    ```
+*   **Result:** 100% reliable, synchronous, sandbox-safe text capture without any permission prompts or operating system hooks.
+
+---
+
+## 2. Event-Driven Network Interception
+*   **The Problem:** Dynamic single-page React apps often make asynchronous API calls to load resources. Relying purely on clicking and waiting for DOM changes causes timing fragility (flakiness).
+*   **The Decomplecting Solution:** We registered a global `response` listener to capture incoming responses from the Supabase edge function `get-prompt`.
+*   **Key Insight:** By matching the `prompt_id` from the request payload to the corresponding `prompt_text` in the response JSON, we created a thread-safe, latency-proof lookup map (`promptCache`).
+*   **Result:** Clicking a card's copy button initiates the request naturally, and our parser simply polls the internal cache. This completely decouples clicking mechanics from response retrieval.
+
+---
+
+## 3. Extracting metadata via React Fiber Nodes
+*   **The Problem:** Web designs change, and class names in modern web development are frequently minified (e.g., `bg-card rounded-3xl overflow-visible card-hover`). Relying on raw DOM selectors to extract metadata (like poster URLs, animated previews, and ID strings) is highly fragile.
+*   **The Decomplecting Solution:** We bypassed DOM parsing entirely by querying the React internal **Fiber node** properties attached to elements.
+*   **Key Insight:** Every DOM element in a React 16+ application contains a property starting with `__reactFiber$` or `__reactProps$`. This node stores the pristine component props (like `item` containing title, poster, preview, and category) untouched by minification.
+*   **Result:** Extremely robust, exact metadata extraction that survives design shifts and class renaming.
+
+---
+
+## 4. Literal String Evaluation for page.evaluate
+*   **The Problem:** Passing TypeScript/ES6 functions or arrow callbacks to Playwright's `page.evaluate()` can lead to transpilation bugs (e.g. `ReferenceError: __name is not defined`) when Esbuild injects metadata wrappers or scopes variables that do not exist inside the browser sandbox.
+*   **The Decomplecting Solution:** Pass raw JavaScript strings as IIFEs to `page.evaluate(literalString)`.
+*   **Result:** The bundler skips transpilation of string literals entirely, ensuring the browser receives clean, vanilla JavaScript that runs flawlessly.
