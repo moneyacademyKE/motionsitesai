@@ -56,8 +56,8 @@ function parseMarkdown(fileName: string, content: string): PromptItem | null {
     if (codeBlockStart !== -1) {
       // Find starting line of code block content
       const firstNewline = content.indexOf('\n', codeBlockStart);
-      const codeBlockEnd = content.indexOf('```', firstNewline);
-      if (codeBlockEnd !== -1 && firstNewline !== -1) {
+      const codeBlockEnd = content.lastIndexOf('```');
+      if (codeBlockEnd !== -1 && codeBlockEnd > firstNewline) {
         prompt = content.substring(firstNewline + 1, codeBlockEnd).trim();
       }
     }
