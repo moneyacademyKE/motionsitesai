@@ -4,11 +4,8 @@ import * as path from 'path';
 const promptsDir = path.join(process.cwd(), 'prompts');
 const publicDir = path.join(process.cwd(), 'public');
 
-if (!fs.existsSync(publicDir)) {
-  fs.mkdirSync(publicDir, { recursive: true });
-}
 
-interface PromptItem {
+export interface PromptItem {
   id: string;
   title: string;
   category: string;
@@ -17,7 +14,7 @@ interface PromptItem {
   prompt: string;
 }
 
-function parseMarkdown(fileName: string, content: string): PromptItem | null {
+export function parseMarkdown(fileName: string, content: string): PromptItem | null {
   const id = fileName.replace('.md', '');
   
   // Extract Title
@@ -81,16 +78,16 @@ function parseMarkdown(fileName: string, content: string): PromptItem | null {
   };
 }
 
-async function main() {
-  console.log("Reading prompts directory...");
+export async function buildCatalog(promptsDir: string, publicDir: string): Promise<PromptItem[]> {
+  if (!fs.existsSync(publicDir)) {
+    fs.mkdirSync(publicDir, { recursive: true });
+  }
+
   if (!fs.existsSync(promptsDir)) {
-    console.error("Prompts directory does not exist!");
-    process.exit(1);
+    throw new Error(`Prompts directory does not exist: ${promptsDir}`);
   }
 
   const files = fs.readdirSync(promptsDir).filter(f => f.endsWith('.md'));
-  console.log(`Found ${files.length} markdown files. Parsing...`);
-
   const items: PromptItem[] = [];
 
   for (const file of files) {
@@ -104,7 +101,25 @@ async function main() {
 
   const catalogPath = path.join(publicDir, 'catalog.json');
   fs.writeFileSync(catalogPath, JSON.stringify(items, null, 2), 'utf-8');
-  console.log(`Successfully generated ${items.length} items catalog inside ${catalogPath}`);
+  return items;
 }
 
-main().catch(console.error);
+// Conditionally run when executed directly (using Bun's import.meta.main or process detection)
+export async function runMain() {
+  const promptsDir = path.join(process.cwd(), 'prompts');
+  const publicDir = path.join(process.cwd(), 'public');
+  console.log("Reading prompts directory...");
+  try {
+    const items = await buildCatalog(promptsDir, publicDir);
+    console.log(`Successfully generated ${items.length} items catalog.`);
+  } catch (err) {
+    console.error(err);
+    process.exit(1);
+  }
+}
+
+/* v8 ignore start */
+if (import.meta.main || (typeof process !== 'undefined' && process.argv[1] && (process.argv[1].endsWith('build_catalog.ts') || process.argv[1].endsWith('build_catalog.js') || process.argv[1].endsWith('build_catalog.tsx')))) {
+  runMain();
+}
+/* v8 ignore stop */

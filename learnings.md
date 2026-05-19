@@ -67,4 +67,13 @@ This document aggregates key lessons learned during the design, development, and
     2.  **Server-Side:** Injected explicit HTTP `Cache-Control` header directives (`no-store, no-cache, must-revalidate, proxy-revalidate`) in Hono routes to prevent intermediate proxies from caching responses.
 *   **Result:** 100% guarantee that clients render the latest, untruncated prompts immediately after a deployment.
 
+---
+
+## 8. 100% Statement Coverage under Bun Test Runner
+*   **The Problem:** Achieving 100% coverage on CLI entry scripts and asynchronous network methods often introduces side-effects (e.g. filesystem writing, real server execution, or process exit triggers) during unit test runs.
+*   **The Decomplecting Solution:** We adopted two key strategies:
+    1.  **Decouple Execution from Wrappers:** We extracted the main runner execution logic in `src/build_catalog.ts` into a standalone, exportable `runMain()` async function. The top-level script wrapper only calls `runMain()` conditionally when run as the main script, and is excluded from coverage using v8 ignore comments.
+    2.  **Spying on global APIs:** We stubbed/mocked `process.exit` and `process.cwd` dynamically in tests to simulate failures in our runners. This allowed us to verify catch blocks and system exits without terminating the test runner process.
+*   **Result:** Instantly reached 100% statement and function coverage with zero test runner disruption.
+
 

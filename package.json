@@ -5,8 +5,8 @@
   "type": "module",
   "main": "src/server.ts",
   "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "bun test --coverage",
+    "test:watch": "bun test",
     "scrape": "tsx src/index.ts",
     "build:catalog": "tsx src/build_catalog.ts",
     "build:frontend": "vite build && cp -R assets dist/ && cp public/catalog.json dist/catalog.json",

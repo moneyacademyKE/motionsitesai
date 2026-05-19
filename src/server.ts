@@ -3,7 +3,7 @@ import { serveStatic } from 'hono/bun';
 import { readFile } from 'fs/promises';
 import { join } from 'path';
 
-const app = new Hono();
+export const app = new Hono();
 
 // API catalog endpoint
 app.get('/api/catalog', async (c) => {

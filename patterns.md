@@ -120,4 +120,41 @@ app.get('/api/catalog', (c) => {
 ```
 This forces all Intermediate CDNs, Edge Workers, and browser disk caches to revalidate or download fresh payloads on every application refresh.
 
+---
+
+## Pattern 7: Programmatic Server Lifecycle in E2E Testing
+When running E2E integration tests against custom HTTP web servers, avoid requiring the developer to pre-launch the server in a separate terminal. Spawn the server programmatically inside a `beforeAll` test hook and clean it up in `afterAll`.
+
+### Implementation Example (Bun + Playwright)
+```typescript
+import { beforeAll, afterAll } from 'bun:test';
+
+let serverProcess: any;
+
+beforeAll(async () => {
+  // Spawn local server in background
+  serverProcess = Bun.spawn(['bun', 'run', 'src/server.ts']);
+
+  // Poll until ready
+  let healthy = false;
+  for (let i = 0; i < 30; i++) {
+    try {
+      const res = await fetch('http://localhost:3000/api/catalog');
+      if (res.status === 200) {
+        healthy = true;
+        break;
+      }
+    } catch {}
+    await new Promise(r => setTimeout(r, 200));
+  }
+  if (!healthy) throw new Error('Server startup timeout.');
+});
+
+afterAll(async () => {
+  // Gracefully terminate server
+  if (serverProcess) serverProcess.kill();
+});
+```
+This ensures tests are self-contained, reproducible, and ready for CI/CD environments out of the box.
+
 
