@@ -12,7 +12,9 @@
     "build:frontend": "vite build && cp -R assets dist/ && cp public/catalog.json dist/catalog.json",
     "build": "bun run build:catalog && bun run build:frontend",
     "start": "bun run src/server.ts",
-    "dev": "bun run build:catalog && vite"
+    "dev": "bun run build:catalog && vite",
+    "deploy": "env -u CLOUDFLARE_API_TOKEN CLOUDFLARE_EMAIL=\"moneyacad@gmail.com\" CLOUDFLARE_API_KEY=\"36d8c57d22827d8bb2678de3307fad3c02c33\" bunx wrangler deploy",
+    "update": "bun run scrape && bun run build && bun run deploy"
   },
   "dependencies": {
     "axios": "^1.7.9",

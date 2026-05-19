@@ -111,6 +111,16 @@ async function main() {
     const cardMeta = freeCards[i];
     const cardNumber = i + 1;
     const title = ScraperDataExtractor.cleanTitle(cardMeta.title);
+    const mdFilename = ScraperDataExtractor.getMarkdownFilename(title);
+    const absoluteMdPath = path.join(promptsDir, mdFilename);
+
+    // Skip scraping if the prompt file already exists, unless --force is provided
+    const force = process.argv.includes('--force') || process.argv.includes('-f');
+    if (fs.existsSync(absoluteMdPath) && !force) {
+      console.log(`  --> [SKIP] prompts/${mdFilename} already exists. Skipping.`);
+      successCount++;
+      continue;
+    }
     
     console.log(`\n[${cardNumber}/${freeCards.length}] Processing: "${title}" (ID: ${cardMeta.id})`);
 
@@ -190,8 +200,6 @@ async function main() {
       }
 
       // Format and write Markdown file
-      const mdFilename = ScraperDataExtractor.getMarkdownFilename(title);
-      const absoluteMdPath = path.join(promptsDir, mdFilename);
       const mdContent = MarkdownFormatter.format({
         title,
         category: cardMeta.category,
