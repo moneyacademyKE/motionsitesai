@@ -76,3 +76,23 @@ motionsitesai/
 
 This ensures zero filesystem/KV storage read costs at edge nodes and delivers instantaneous sub-millisecond JSON query response times.
 
+---
+
+## Pattern 5: Incremental Pipeline Automation
+Ensure that scraping and static compilation cycles are idempotent. Provide command pipelines that checks for existing local results and skips redundant downloads, exposing a `--force` flag for complete rebuilds.
+
+### Pipeline Script Example
+```json
+{
+  "scripts": {
+    "scrape": "tsx src/index.ts",
+    "build": "bun run build:catalog && vite build && cp -R assets dist/",
+    "deploy": "wrangler deploy",
+    "update": "bun run scrape && bun run build && bun run deploy"
+  }
+}
+```
+
+This reduces bandwidth usage, minimizes rate-limiting risks, and speeds up the release frequency for new content.
+
+

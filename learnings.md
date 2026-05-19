@@ -51,3 +51,11 @@ This document aggregates key lessons learned during the design, development, and
     2.  **Production Edge Worker (`src/worker.ts`):** Bundles static JSON databases directly using ESM compile-time imports (`import catalogData from '../public/catalog.json' assert { type: 'json' }`).
 *   **Result:** Instantaneous RAM lookup (<1ms response time) without any filesystem I/O at runtime. The edge worker remains lightweight, and Wrangler maps static file assets (SolidJS build directory) natively to CDN nodes, completely bypassing worker execution code.
 
+---
+
+## 6. Incremental Verification (Local Cache Checks)
+*   **The Problem:** Scraping a large prompt catalog sequentially takes several minutes and excessive bandwidth when downloading heavy motion preview GIFs. Scraping the entire library on every update is inefficient and risks server rate limiting.
+*   **The Decomplecting Solution:** Pre-validate item existence in the local prompts workspace using filesystem checks (`fs.existsSync(absoluteMdPath)`) before initiating Playwright click handlers or network downloads.
+*   **Result:** Reduced incremental scraping times from 4+ minutes to less than 10 seconds. The scraper instantly identifies new additions and skips already-downloaded assets, allowing one-click pipeline updates.
+
+
