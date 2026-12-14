@@ -98,6 +98,45 @@ body {
   font-weight: 300;
 }
 
+/* Upstream links are separate from the locally searchable catalog. */
+.source-guide {
+  max-width: 1400px;
+  margin: 1.5rem auto;
+  padding: 0 2rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.source-guide h2 {
+  color: var(--text-primary);
+  font: 400 1.6rem var(--font-display);
+}
+
+.source-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 0.5rem;
+  list-style: none;
+}
+
+.source-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  color: var(--accent-primary);
+  text-underline-offset: 0.25em;
+}
+
+.source-links a:hover {
+  color: var(--accent-hover);
+}
+
+.source-links a:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
+}
+
 /* Control Bar (Search, Filters, Counter) */
 .controls-wrapper {
   max-width: 1400px;

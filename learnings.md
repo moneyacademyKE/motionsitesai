@@ -1,6 +1,6 @@
 # Scraping & Automation Learnings
 
-This document aggregates key lessons learned during the design, development, and execution of the `motionsites.ai` scraper. These learnings help us build more resilient, decomplected, and robust browser automation tools in the future.
+Historical notes from the retired scraper and the gallery's original build. The supported refresh workflow is [local-only](README.md#refresh-the-catalog).
 
 ---
 

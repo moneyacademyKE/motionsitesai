@@ -1,0 +1,2 @@
+# Let Wrangler load .env for deploys without giving those credentials to Bun's build and test commands.
+env = false

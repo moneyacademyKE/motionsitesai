@@ -1,139 +1,121 @@
-import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test';
 import { chromium, type Browser, type Page } from 'playwright';
+import catalog from '../public/catalog.json';
+import { app } from './server';
 
-describe('MotionSites AI Prompt Gallery E2E Integration Test', () => {
-  let serverProcess: any;
+describe('compiled prompt gallery', () => {
+  let server: ReturnType<typeof Bun.serve>;
   let browser: Browser;
   let page: Page;
+  let origin: string;
+  const apiCatalog = '**/api/catalog*';
+  const staticCatalog = '**/catalog.json*';
 
   beforeAll(async () => {
-    console.log('[E2E] Spawning Hono development server...');
-    // Spawn server process on port 3000
-    serverProcess = Bun.spawn(['bun', 'run', 'src/server.ts'], {
-      stdout: 'pipe',
-      stderr: 'pipe',
-      env: {
-        ...process.env,
-        PORT: '3000',
-      }
-    });
+    server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: app.fetch });
+    origin = server.url.origin;
+    browser = await chromium.launch();
+  });
 
-    // Poll endpoint until Hono server is healthy
-    const maxRetries = 30;
-    let healthy = false;
-    for (let i = 0; i < maxRetries; i++) {
-      try {
-        const res = await fetch('http://localhost:3000/api/catalog');
-        if (res.status === 200) {
-          healthy = true;
-          break;
-        }
-      } catch (err) {
-        // Ignored, server not ready yet
-      }
-      await new Promise((r) => setTimeout(r, 200));
-    }
+  beforeEach(async () => {
+    page = await browser.newPage({ baseURL: origin });
+    // External stylesheets can block DOMContentLoaded; exercise the local app with fallback fonts.
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, route => route.abort());
+    page.setDefaultTimeout(3000);
+  });
 
-    if (!healthy) {
-      serverProcess.kill();
-      throw new Error('[E2E] Server failed to start on port 3000 within timeout.');
-    }
-    console.log('[E2E] Hono server is healthy. Launching Playwright browser...');
-
-    // Launch headless Chromium browser
-    browser = await chromium.launch({ headless: true });
-    const context = await browser.newContext();
-    page = await context.newPage();
+  afterEach(async () => {
+    await page?.close();
   });
 
   afterAll(async () => {
-    console.log('[E2E] Cleaning up browser and server...');
-    if (browser) {
-      await browser.close();
-    }
-    if (serverProcess) {
-      serverProcess.kill();
-    }
+    await browser?.close();
+    await server?.stop(true);
   });
 
-  it('should load visual prompt gallery home page', async () => {
-    await page.goto('http://localhost:3000');
-    
-    // Wait for the prompt cards to be loaded and visible
-    const firstCard = page.locator('.prompt-card').first();
-    await firstCard.waitFor({ state: 'visible', timeout: 5000 });
+  async function openGallery() {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.locator('.prompt-card').first().waitFor();
+  }
 
-    // Check main title
-    const titleText = await page.textContent('h1');
-    expect(titleText).toContain('MotionSites AI');
-
-    // Check that cards are rendered
-    const cardCount = await page.locator('.prompt-card').count();
-    expect(cardCount).toBeGreaterThan(10);
-    console.log(`[E2E] Rendered ${cardCount} prompt cards on homepage.`);
+  it('loads the full catalog', async () => {
+    await openGallery();
+    expect(await page.locator('h1').textContent()).toContain('MotionSites AI');
+    expect(await page.locator('.prompt-card').count()).toBe(catalog.length);
   });
 
-  it('should search and filter items dynamically', async () => {
-    // Type query into search bar
-    const searchInput = page.locator('input[placeholder*="Search"]');
-    await searchInput.fill('Visual Hero');
-    await page.waitForTimeout(300);
-
-    // Verify list is filtered
-    const filteredCount = await page.locator('.prompt-card').count();
-    expect(filteredCount).toBeLessThan(10);
-    expect(filteredCount).toBeGreaterThanOrEqual(1);
-
-    // Verify first result title contains searched term
-    const cardTitle = await page.locator('.prompt-card .card-title').first().textContent();
-    expect(cardTitle).toContain('Visual Hero');
-
-    // Clear search
-    await searchInput.fill('');
-    await page.waitForTimeout(300);
-  });
-
-  it('should filter items by clicking category tabs', async () => {
-    const originalCount = await page.locator('.prompt-card').count();
-
-    // Click on exactly the 'Hero' tab (avoiding 'Hero Section' match)
-    const heroTab = page.locator('.pill-btn').filter({ hasText: /^Hero$/ });
-    if (await heroTab.count() > 0) {
-      await heroTab.click();
-      await page.waitForTimeout(300);
-
-      const heroCount = await page.locator('.prompt-card').count();
-      expect(heroCount).toBeLessThan(originalCount);
-      console.log(`[E2E] Filtered to ${heroCount} Hero cards.`);
-
-      // Reset filter
-      const allTab = page.locator('.pill-btn').filter({ hasText: /^All$/ });
-      await allTab.click();
-      await page.waitForTimeout(300);
+  it('links to free designs at the source without counting them as local prompts', async () => {
+    await openGallery();
+    const source = page.getByRole('complementary', { name: 'Free prompts on MotionSites' });
+    const links = [
+      ['Honey Lab', 'https://motionsites.ai/design/honey-lab'],
+      ['Casebook', 'https://motionsites.ai/design/casebook'],
+      ['Browse all designs', 'https://motionsites.ai/'],
+    ];
+    for (const [name, href] of links) {
+      const link = source.getByRole('link', { name, exact: true });
+      await link.waitFor();
+      expect(await link.getAttribute('href')).toBe(href);
     }
+    expect(await page.locator('.prompt-card').count()).toBe(catalog.length);
   });
 
-  it('should open side drawer when clicking a card and show prompt', async () => {
-    // Click on the first card
-    const firstCard = page.locator('.prompt-card').first();
-    await firstCard.click();
-    await page.waitForTimeout(500);
+  it('searches the catalog and reports no matches', async () => {
+    await openGallery();
+    const search = page.getByPlaceholder(/Search/);
+    const cards = page.locator('.prompt-card');
+    await search.fill('Visual Hero');
+    await cards.filter({ hasText: 'Visual Hero' }).first().waitFor();
+    expect(await cards.count()).toBeGreaterThan(0);
+    expect(await cards.count()).toBeLessThan(catalog.length);
 
-    // Check if drawer has class 'open'
-    const drawer = page.locator('aside.drawer-panel');
-    expect(await drawer.evaluate(el => el.classList.contains('open'))).toBe(true);
+    await search.fill('no catalog entry should match q1x8y9');
+    await page.getByText('No prompts found').waitFor();
+    expect(await cards.count()).toBe(0);
+  });
 
-    // Check drawer content contains prompt block
-    const promptText = await page.locator('pre').first().textContent();
-    expect(promptText?.length).toBeGreaterThan(10);
-    console.log('[E2E] Successfully opened drawer and verified prompt details.');
+  it('filters the cards by category', async () => {
+    await openGallery();
+    const category = catalog[0].category;
+    await page.getByRole('button', { name: category, exact: true }).click();
+    expect(await page.locator('.prompt-card').count()).toBe(catalog.filter(item => item.category === category).length);
+  });
 
-    // Click close button on drawer
-    const closeBtn = page.locator('.close-btn').first();
-    if (await closeBtn.count() > 0) {
-      await closeBtn.click();
-      await page.waitForTimeout(300);
-      expect(await drawer.evaluate(el => el.classList.contains('open'))).toBe(false);
-    }
+  it('opens and closes the prompt drawer', async () => {
+    await openGallery();
+    await page.locator('.prompt-card').first().click();
+    const drawer = page.locator('.drawer-panel.open');
+    await drawer.waitFor();
+    expect(await drawer.locator('pre').textContent()).toContain(catalog[0].prompt);
+    await drawer.locator('.close-btn').click();
+    await drawer.waitFor({ state: 'detached' });
+  });
+
+  it('uses the static catalog if the API request fails at the network layer', async () => {
+    await page.route(apiCatalog, route => route.abort());
+    await openGallery();
+    expect(await page.locator('.prompt-card').count()).toBe(catalog.length);
+  });
+
+  it('uses the static catalog if the API returns the wrong shape', async () => {
+    await page.route(apiCatalog, route => route.fulfill({ json: [{ title: 'Incomplete card' }] }));
+    await openGallery();
+    expect(await page.locator('.prompt-card').count()).toBe(catalog.length);
+  });
+
+  it('shows a catalog failure rather than a search miss and can retry', async () => {
+    let unavailable = true;
+    await page.route(apiCatalog, route => unavailable ? route.fulfill({ status: 503 }) : route.continue());
+    await page.route(staticCatalog, route => route.fulfill({ status: 503 }));
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+    const retry = page.getByRole('button', { name: 'Retry' });
+    await retry.waitFor();
+    expect(await page.getByText('No prompts found').count()).toBe(0);
+    expect(await page.getByRole('link', { name: 'Browse all designs' }).isVisible()).toBe(true);
+    unavailable = false;
+    await retry.click();
+    await page.locator('.prompt-card').first().waitFor();
+    expect(await page.locator('.prompt-card').count()).toBe(catalog.length);
   });
 });
