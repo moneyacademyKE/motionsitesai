@@ -20,9 +20,6 @@ app.get('/api/catalog', async (c) => {
   }
 });
 
-// Serve assets statically from the ./assets/ folder
-app.use('/assets/*', serveStatic({ root: '.' }));
-
 // Serve catalog.json statically from the ./public/ folder
 app.use('/catalog.json', serveStatic({ path: './public/catalog.json' }));
 

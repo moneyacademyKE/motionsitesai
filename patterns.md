@@ -1,6 +1,6 @@
-# Scraper Design Patterns
+# Historical Gallery Design Patterns
 
-This document defines reusable software patterns for building resilient, high-fidelity browser automation and data extraction tools.
+The original MotionSites scraper was retired. These notes describe the old architecture and generic testing patterns; see the [README](README.md#refresh-the-catalog) for the current local-only refresh workflow.
 
 ---
 
@@ -78,27 +78,13 @@ This ensures zero filesystem/KV storage read costs at edge nodes and delivers in
 
 ---
 
-## Pattern 5: Incremental Pipeline Automation
-Ensure that scraping and static compilation cycles are idempotent. Provide command pipelines that checks for existing local results and skips redundant downloads, exposing a `--force` flag for complete rebuilds.
-
-### Pipeline Script Example
-```json
-{
-  "scripts": {
-    "scrape": "tsx src/index.ts",
-    "build": "bun run build:catalog && vite build && cp -R assets dist/",
-    "deploy": "wrangler deploy",
-    "update": "bun run scrape && bun run build && bun run deploy"
-  }
-}
-```
-
-This reduces bandwidth usage, minimizes rate-limiting risks, and speeds up the release frequency for new content.
+## Pattern 5: Separate Local Build and Deployment
+Rebuild from local Markdown and media with `bun run update`. Review the result before deploying separately with Wrangler authentication from outside version control; see [the setup guide](README.md#deploy).
 
 ---
 
 ## Pattern 6: Absolute Edge Cache Invalidation
-When deploying statically compiled databases that change synchronously with scraper runs, prevent browser caching at all layers. Use a combination of client-side cache busting (timestamp parameters) and server-side cache-control headers.
+When deploying a new build of the catalog, prevent browser caching at all layers. Use a combination of client-side cache busting (timestamp parameters) and server-side cache-control headers.
 
 ### Client-Side Implementation (SolidJS / React)
 ```typescript

@@ -9,30 +9,46 @@ interface PromptItem {
   prompt: string;
 }
 
+const catalogFields = ['id', 'title', 'category', 'poster', 'preview', 'prompt'] as const;
+
+const freeDesignLinks = [
+  { title: 'Honey Lab', href: 'https://motionsites.ai/design/honey-lab' },
+  { title: 'Casebook', href: 'https://motionsites.ai/design/casebook' },
+];
+
+function isPromptItem(value: unknown): value is PromptItem {
+  if (typeof value !== 'object' || value === null) return false;
+  const item = value as Record<string, unknown>;
+  return catalogFields.every(field => typeof item[field] === 'string');
+}
+
 export default function App() {
   const [prompts, setPrompts] = createSignal<PromptItem[]>([]);
+  const [catalogStatus, setCatalogStatus] = createSignal<'loading' | 'ready' | 'error'>('loading');
   const [searchQuery, setSearchQuery] = createSignal('');
   const [selectedCategory, setSelectedCategory] = createSignal('All');
   const [activePrompt, setActivePrompt] = createSignal<PromptItem | null>(null);
   const [copiedId, setCopiedId] = createSignal<string | null>(null);
 
-  // Fetch prompts catalog on load
-  onMount(async () => {
-    try {
-      const res = await fetch(`/api/catalog?t=${Date.now()}`);
-      if (res.ok) {
-        const data = await res.json();
+  async function loadCatalog() {
+    setCatalogStatus('loading');
+    for (const path of ['/api/catalog', '/catalog.json']) {
+      try {
+        const response = await fetch(`${path}?t=${Date.now()}`, { signal: AbortSignal.timeout(5000) });
+        if (!response.ok) continue;
+        const data: unknown = await response.json();
+        if (!Array.isArray(data) || !data.every(isPromptItem)) continue;
         setPrompts(data);
-      } else {
-        // Fallback to static catalog.json
-        const staticRes = await fetch(`/catalog.json?t=${Date.now()}`);
-        const staticData = await staticRes.json();
-        setPrompts(staticData);
+        setCatalogStatus('ready');
+        return;
+      } catch {
+        // A failed request or invalid JSON should not prevent the fallback.
       }
-    } catch (err) {
-      console.error("Error loading prompts catalog:", err);
     }
-  });
+    setCatalogStatus('error');
+  }
+
+  onMount(loadCatalog);
 
   // Extract unique categories for filter pills
   const categories = createMemo(() => {
@@ -71,10 +87,20 @@ export default function App() {
         <span class="kicker">// Curated Library</span>
         <h1 class="main-title">MotionSites AI<br />Prompt Showcase</h1>
         <p class="main-desc">
-          Browse, inspect, and copy generation prompts for 57 premium motion layouts. 
-          Hover over any card to preview the high-frame-rate layout animation.
+          Browse and copy the prompts stored in this gallery. Hover over a card to preview its animation.
         </p>
       </header>
+
+      <aside class="source-guide" aria-labelledby="source-guide-title">
+        <h2 id="source-guide-title">Free prompts on MotionSites</h2>
+        <p>Open a free design and use Copy Prompt on MotionSites.</p>
+        <ul class="source-links">
+          <For each={freeDesignLinks}>
+            {(design) => <li><a href={design.href}>{design.title}</a></li>}
+          </For>
+          <li><a href="https://motionsites.ai/">Browse all designs</a></li>
+        </ul>
+      </aside>
 
       {/* Control Bar: Search & Pill Filters */}
       <section class="controls-wrapper">
@@ -173,8 +199,17 @@ export default function App() {
           )}
         </For>
 
-        {/* Empty State */}
-        <Show when={filteredPrompts().length === 0}>
+        <Show when={catalogStatus() === 'loading'}>
+          <p class="empty-state" role="status">Loading prompts…</p>
+        </Show>
+        <Show when={catalogStatus() === 'error'}>
+          <div class="empty-state">
+            <h3 class="empty-title" role="alert">Couldn’t load the catalog</h3>
+            <p class="empty-text">Check your connection and try again.</p>
+            <button type="button" class="pill-btn" onClick={loadCatalog}>Retry</button>
+          </div>
+        </Show>
+        <Show when={catalogStatus() === 'ready' && filteredPrompts().length === 0}>
           <div class="empty-state">
             <h3 class="empty-title">No prompts found</h3>
             <p class="empty-text">Try adjusting your search keywords or choosing a different category filter.</p>
